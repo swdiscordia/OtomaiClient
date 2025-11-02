@@ -306,7 +306,9 @@ class DofusNativeDumper:
                     "il2cpp_method_get_name",
                     "il2cpp_method_get_param_count",
                     "il2cpp_method_get_param",
+                    "il2cpp_method_get_return_type",
                     "il2cpp_type_get_name",
+                    "il2cpp_type_get_type",
                     "il2cpp_version",
                     // Alternative functions that might exist
                     "il2cpp_image_get_class",
@@ -320,6 +322,8 @@ class DofusNativeDumper:
                     "il2cpp_field_get_type",
                     "il2cpp_field_get_flags",
                     "il2cpp_field_get_offset",
+                    "il2cpp_field_static_get_value",
+                    "il2cpp_field_get_value",
                 ];
                 
                 console.log("[DEBUG] Resolving IL2CPP functions from: " + gameAssembly.name);
@@ -611,7 +615,7 @@ class DofusNativeDumper:
                         
                         if (assembliesPtr && !assembliesPtr.isNull() && size > 0) {
                             // Read assembly pointers array
-                            for (let i = 0; i < Math.min(size, 100); i++) { // Limit to 100 for now
+                                    for (let i = 0; i < Math.min(size, 50); i++) { // Reduced limit to avoid timeout
                                 try {
                                     const assemblyPtr = assembliesPtr.add(i * Process.pointerSize).readPointer();
                                     if (assemblyPtr && !assemblyPtr.isNull()) {
@@ -757,7 +761,10 @@ class DofusNativeDumper:
                                                                         isObfuscated: isObfuscated,
                                                                         isProtocolAssembly: isProtocolAssembly,
                                                                         interfaces: [],
-                                                                        fields: []
+                                                                        fields: [],
+                                                                        properties: [],
+                                                                        constants: [],
+                                                                        fieldNumbers: {}
                                                                     };
                                                                     
                                                                     // Try to get interfaces (to identify IMessage implementations)
@@ -832,7 +839,7 @@ class DofusNativeDumper:
                                                                             );
                                                                             
                                                                             const fieldCount = GetFieldCount(classPtr);
-                                                                            if (fieldCount > 0 && fieldCount < 500) {
+                                                                            if (fieldCount > 0 && fieldCount < 200) { // Reduced limit
                                                                                 let fieldsAddr = funcs.il2cpp_class_get_fields;
                                                                                 if (typeof fieldsAddr === 'number') {
                                                                                     fieldsAddr = ptr(fieldsAddr);
@@ -849,7 +856,7 @@ class DofusNativeDumper:
                                                                                 const fieldsPtr = GetFields(classPtr, fieldSizePtr);
                                                                                 if (fieldsPtr && !fieldsPtr.isNull()) {
                                                                                     const actualFieldCount = fieldSizePtr.readUInt();
-                                                                                    for (let k = 0; k < Math.min(actualFieldCount, 50); k++) {
+                                                                                    for (let k = 0; k < Math.min(actualFieldCount, 30); k++) {
                                                                                         try {
                                                                                             const fieldPtr = fieldsPtr.add(k * Process.pointerSize).readPointer();
                                                                                             if (fieldPtr && !fieldPtr.isNull()) {
@@ -877,6 +884,7 @@ class DofusNativeDumper:
                                                                                                 }
                                                                                                 
                                                                                                 // Try to get field type
+                                                                                                let typePtr = null;
                                                                                                 if (funcs.il2cpp_field_get_type && funcs.il2cpp_type_get_name) {
                                                                                                     try {
                                                                                                         let fieldTypeAddr = funcs.il2cpp_field_get_type;
@@ -890,7 +898,7 @@ class DofusNativeDumper:
                                                                                                             ["pointer"], // Il2CppField
                                                                                                             'win64'
                                                                                                         );
-                                                                                                        const typePtr = GetFieldType(fieldPtr);
+                                                                                                        typePtr = GetFieldType(fieldPtr);
                                                                                                         
                                                                                                         if (typePtr && !typePtr.isNull()) {
                                                                                                             let typeNameAddr = funcs.il2cpp_type_get_name;
@@ -914,11 +922,86 @@ class DofusNativeDumper:
                                                                                                     }
                                                                                                 }
                                                                                                 
+                                                                                                // Try to get field flags to detect constants
+                                                                                                let fieldFlags = 0;
+                                                                                                let isConstant = false;
+                                                                                                let constantValue = null;
+                                                                                                
+                                                                                                if (funcs.il2cpp_field_get_flags) {
+                                                                                                    try {
+                                                                                                        let fieldFlagsAddr = funcs.il2cpp_field_get_flags;
+                                                                                                        if (typeof fieldFlagsAddr === 'number') {
+                                                                                                            fieldFlagsAddr = ptr(fieldFlagsAddr);
+                                                                                                        }
+                                                                                                        
+                                                                                                        const GetFieldFlags = new NativeFunction(
+                                                                                                            fieldFlagsAddr,
+                                                                                                            "uint32", // FieldAttributes enum
+                                                                                                            ["pointer"], // Il2CppField
+                                                                                                            'win64'
+                                                                                                        );
+                                                                                                        fieldFlags = GetFieldFlags(fieldPtr);
+                                                                                                        
+                                                                                                        // Check if field is static and literal (constant)
+                                                                                                        // FIELD_ATTRIBUTE_STATIC = 0x0010 (16)
+                                                                                                        // FIELD_ATTRIBUTE_LITERAL = 0x0040 (64)
+                                                                                                        // FIELD_ATTRIBUTE_HAS_DEFAULT = 0x8000 (32768)
+                                                                                                        const FIELD_ATTRIBUTE_STATIC = 0x0010;
+                                                                                                        const FIELD_ATTRIBUTE_LITERAL = 0x0040;
+                                                                                                        
+                                                                                                        if ((fieldFlags & FIELD_ATTRIBUTE_STATIC) && (fieldFlags & FIELD_ATTRIBUTE_LITERAL)) {
+                                                                                                            isConstant = true;
+                                                                                                            
+                                                                                                            // Check if type is int/int32
+                                                                                                            if (fieldType === "Int32" || fieldType === "int" || fieldType === "System.Int32") {
+                                                                                                                // Try to read constant value (simplified - skip for now to avoid timeout)
+                                                                                                                // TODO: Re-enable after optimizing script load time
+                                                                                                                // if (funcs.il2cpp_field_static_get_value) {
+                                                                                                                //     try {
+                                                                                                                //         let staticGetValueAddr = funcs.il2cpp_field_static_get_value;
+                                                                                                                //         if (typeof staticGetValueAddr === 'number') {
+                                                                                                                //             staticGetValueAddr = ptr(staticGetValueAddr);
+                                                                                                                //         }
+                                                                                                                //         
+                                                                                                                //         const GetStaticValue = new NativeFunction(
+                                                                                                                //             staticGetValueAddr,
+                                                                                                                //             "void",
+                                                                                                                //             ["pointer", "pointer"],
+                                                                                                                //             'win64'
+                                                                                                                //         );
+                                                                                                                //         
+                                                                                                                //         const valueBuffer = Memory.alloc(4);
+                                                                                                                //         GetStaticValue(fieldPtr, valueBuffer);
+                                                                                                                //         constantValue = valueBuffer.readInt32();
+                                                                                                                //     } catch (e) {
+                                                                                                                //         // Skip constant value reading
+                                                                                                                //     }
+                                                                                                                // }
+                                                                                                            }
+                                                                                                        }
+                                                                                                    } catch (e) {
+                                                                                                        // Could not get field flags
+                                                                                                    }
+                                                                                                }
+                                                                                                
                                                                                                 classInfo.fields.push({
                                                                                                     name: fieldName,
                                                                                                     type: fieldType,
-                                                                                                    address: fieldPtr.toString()
+                                                                                                    address: fieldPtr.toString(),
+                                                                                                    flags: fieldFlags,
+                                                                                                    isConstant: isConstant
                                                                                                 });
+                                                                                                
+                                                                                                // Store constant metadata (value will be extracted in post-processing)
+                                                                                                if (isConstant) {
+                                                                                                    classInfo.constants.push({
+                                                                                                        name: fieldName,
+                                                                                                        value: null, // Will be extracted later to avoid timeout
+                                                                                                        type: fieldType,
+                                                                                                        address: fieldPtr.toString()
+                                                                                                    });
+                                                                                                    // Don't store in fieldNumbers yet - value not available
+                                                                                                }
                                                                                             }
                                                                                         } catch (e) {
                                                                                             // Skip this field
@@ -964,11 +1047,17 @@ class DofusNativeDumper:
                                                                             const methodsPtr = GetMethods(classPtr, methodSizePtr);
                                                                             const actualMethodCount = methodSizePtr.readUInt();
                                                                             
-                                                                            for (let k = 0; k < Math.min(actualMethodCount, 100); k++) {
+                                                                            // First pass: collect all methods with their return types
+                                                                            const methodsList = [];
+                                                                            // Reduce limit to avoid timeout during script loading
+                                                                            for (let k = 0; k < Math.min(actualMethodCount, 50); k++) {
                                                                                 try {
                                                                                     const methodPtr = methodsPtr.add(k * Process.pointerSize).readPointer();
                                                                                     if (methodPtr && !methodPtr.isNull()) {
                                                                                         let methodName = "unknown";
+                                                                                        let returnType = "unknown";
+                                                                                        
+                                                                                        // Get method name
                                                                                         if (funcs.il2cpp_method_get_name) {
                                                                                             let methodNameAddr = funcs.il2cpp_method_get_name;
                                                                                             if (typeof methodNameAddr === 'number') {
@@ -987,14 +1076,117 @@ class DofusNativeDumper:
                                                                                             }
                                                                                         }
                                                                                         
-                                                                                        classInfo.methods.push({
+                                                                                        // Get return type (for property detection)
+                                                                                        if (funcs.il2cpp_method_get_return_type && funcs.il2cpp_type_get_name) {
+                                                                                            try {
+                                                                                                let returnTypeAddr = funcs.il2cpp_method_get_return_type;
+                                                                                                if (typeof returnTypeAddr === 'number') {
+                                                                                                    returnTypeAddr = ptr(returnTypeAddr);
+                                                                                                }
+                                                                                                
+                                                                                                const GetReturnType = new NativeFunction(
+                                                                                                    returnTypeAddr,
+                                                                                                    "pointer", // Il2CppType*
+                                                                                                    [Il2CppMethod],
+                                                                                                    'win64'
+                                                                                                );
+                                                                                                const typePtr = GetReturnType(methodPtr);
+                                                                                                if (typePtr && !typePtr.isNull()) {
+                                                                                                    let typeNameAddr = funcs.il2cpp_type_get_name;
+                                                                                                    if (typeof typeNameAddr === 'number') {
+                                                                                                        typeNameAddr = ptr(typeNameAddr);
+                                                                                                    }
+                                                                                                    
+                                                                                                    const GetTypeName = new NativeFunction(
+                                                                                                        typeNameAddr,
+                                                                                                        "pointer",
+                                                                                                        ["pointer"], // Il2CppType*
+                                                                                                        'win64'
+                                                                                                    );
+                                                                                                    const typeNamePtr = GetTypeName(typePtr);
+                                                                                                    if (typeNamePtr && !typeNamePtr.isNull()) {
+                                                                                                        returnType = typeNamePtr.readUtf8String();
+                                                                                                    }
+                                                                                                }
+                                                                                            } catch (e) {
+                                                                                                // Could not get return type
+                                                                                            }
+                                                                                        }
+                                                                                        
+                                                                                        methodsList.push({
                                                                                             name: methodName,
-                                                                                            address: methodPtr.toString()
+                                                                                            returnType: returnType,
+                                                                                            address: methodPtr.toString(),
+                                                                                            methodPtr: methodPtr
                                                                                         });
                                                                                     }
                                                                                 } catch (e) {
                                                                                     // Skip this method
                                                                                 }
+                                                                            }
+                                                                            
+                                                                            // Second pass: identify properties from get_/set_ methods
+                                                                            const propertyMap = {};
+                                                                            for (const method of methodsList) {
+                                                                                const methodName = method.name;
+                                                                                
+                                                                                // Check if it's a getter or setter
+                                                                                if (methodName.startsWith("get_")) {
+                                                                                    const propName = methodName.substring(4); // Remove "get_"
+                                                                                    if (!propertyMap[propName]) {
+                                                                                        propertyMap[propName] = {
+                                                                                            name: propName,
+                                                                                            getter: methodName,
+                                                                                            setter: null,
+                                                                                            type: method.returnType,
+                                                                                            getterAddress: method.address
+                                                                                        };
+                                                                                    } else {
+                                                                                        propertyMap[propName].getter = methodName;
+                                                                                        propertyMap[propName].type = method.returnType;
+                                                                                        propertyMap[propName].getterAddress = method.address;
+                                                                                    }
+                                                                                } else if (methodName.startsWith("set_")) {
+                                                                                    const propName = methodName.substring(4); // Remove "set_"
+                                                                                    if (!propertyMap[propName]) {
+                                                                                        propertyMap[propName] = {
+                                                                                            name: propName,
+                                                                                            getter: null,
+                                                                                            setter: methodName,
+                                                                                            type: "unknown",
+                                                                                            setterAddress: method.address
+                                                                                        };
+                                                                                    } else {
+                                                                                        propertyMap[propName].setter = methodName;
+                                                                                        propertyMap[propName].setterAddress = method.address;
+                                                                                    }
+                                                                                }
+                                                                            }
+                                                                            
+                                                                            // Add properties to classInfo
+                                                                            for (const propName in propertyMap) {
+                                                                                const prop = propertyMap[propName];
+                                                                                // Only add if it has at least a getter (properties can be read-only)
+                                                                                if (prop.getter) {
+                                                                                    classInfo.properties.push({
+                                                                                        name: prop.name,
+                                                                                        type: prop.type,
+                                                                                        getter: prop.getter,
+                                                                                        setter: prop.setter || null,
+                                                                                        getterAddress: prop.getterAddress,
+                                                                                        setterAddress: prop.setterAddress || null,
+                                                                                        fieldNumber: null // Will be filled when extracting constants
+                                                                                    });
+                                                                                }
+                                                                            }
+                                                                            
+                                                                            // Add all methods to classInfo (including getters/setters)
+                                                                            for (const method of methodsList) {
+                                                                                classInfo.methods.push({
+                                                                                    name: method.name,
+                                                                                    address: method.address,
+                                                                                    returnType: method.returnType
+                                                                                });
                                                                             }
                                                                         }
                                                                     }
@@ -1021,7 +1213,7 @@ class DofusNativeDumper:
                                                                     'win64'
                                                                 );
                                                                 
-                                                                for (let j = 0; j < Math.min(classCount, 1000); j++) {
+                                                                for (let j = 0; j < Math.min(classCount, 500); j++) { // Reduced to avoid timeout
                                                                     try {
                                                                         const classPtr = GetClass(image, j);
                                                                         if (classPtr && !classPtr.isNull()) {
@@ -1081,7 +1273,10 @@ class DofusNativeDumper:
                                                                                 isObfuscated: isObfuscated,
                                                                                 isProtocolAssembly: isProtocolAssembly,
                                                                                 interfaces: [],
-                                                                                fields: []
+                                                                                fields: [],
+                                                                                properties: [],
+                                                                                constants: [],
+                                                                                fieldNumbers: {}
                                                                             };
                                                                             
                                                                             // Try to get interfaces (to identify IMessage implementations)
@@ -1175,7 +1370,7 @@ class DofusNativeDumper:
                                                                                         const fieldsPtr = GetFields(classPtr, fieldSizePtr);
                                                                                         if (fieldsPtr && !fieldsPtr.isNull()) {
                                                                                             const actualFieldCount = fieldSizePtr.readUInt();
-                                                                                            for (let k = 0; k < Math.min(actualFieldCount, 50); k++) {
+                                                                                            for (let k = 0; k < Math.min(actualFieldCount, 30); k++) {
                                                                                                 try {
                                                                                                     const fieldPtr = fieldsPtr.add(k * Process.pointerSize).readPointer();
                                                                                                     if (fieldPtr && !fieldPtr.isNull()) {
@@ -1203,6 +1398,7 @@ class DofusNativeDumper:
                                                                                                         }
                                                                                                         
                                                                                                         // Try to get field type
+                                                                                                        let typePtr = null;
                                                                                                         if (funcs.il2cpp_field_get_type && funcs.il2cpp_type_get_name) {
                                                                                                             try {
                                                                                                                 let fieldTypeAddr = funcs.il2cpp_field_get_type;
@@ -1216,7 +1412,7 @@ class DofusNativeDumper:
                                                                                                                     ["pointer"], // Il2CppField
                                                                                                                     'win64'
                                                                                                                 );
-                                                                                                                const typePtr = GetFieldType(fieldPtr);
+                                                                                                                typePtr = GetFieldType(fieldPtr);
                                                                                                                 
                                                                                                                 if (typePtr && !typePtr.isNull()) {
                                                                                                                     let typeNameAddr = funcs.il2cpp_type_get_name;
@@ -1240,11 +1436,86 @@ class DofusNativeDumper:
                                                                                                             }
                                                                                                         }
                                                                                                         
+                                                                                                        // Try to get field flags to detect constants
+                                                                                                        let fieldFlags = 0;
+                                                                                                        let isConstant = false;
+                                                                                                        let constantValue = null;
+                                                                                                        
+                                                                                                        if (funcs.il2cpp_field_get_flags) {
+                                                                                                            try {
+                                                                                                                let fieldFlagsAddr = funcs.il2cpp_field_get_flags;
+                                                                                                                if (typeof fieldFlagsAddr === 'number') {
+                                                                                                                    fieldFlagsAddr = ptr(fieldFlagsAddr);
+                                                                                                                }
+                                                                                                                
+                                                                                                                const GetFieldFlags = new NativeFunction(
+                                                                                                                    fieldFlagsAddr,
+                                                                                                                    "uint32", // FieldAttributes enum
+                                                                                                                    ["pointer"], // Il2CppField
+                                                                                                                    'win64'
+                                                                                                                );
+                                                                                                                fieldFlags = GetFieldFlags(fieldPtr);
+                                                                                                                
+                                                                                                                // Check if field is static and literal (constant)
+                                                                                                                // FIELD_ATTRIBUTE_STATIC = 0x0010 (16)
+                                                                                                                // FIELD_ATTRIBUTE_LITERAL = 0x0040 (64)
+                                                                                                                const FIELD_ATTRIBUTE_STATIC = 0x0010;
+                                                                                                                const FIELD_ATTRIBUTE_LITERAL = 0x0040;
+                                                                                                                
+                                                                                                                if ((fieldFlags & FIELD_ATTRIBUTE_STATIC) && (fieldFlags & FIELD_ATTRIBUTE_LITERAL)) {
+                                                                                                                    isConstant = true;
+                                                                                                                    
+                                                                                                                    // Check if type is int/int32
+                                                                                                                    if (fieldType === "Int32" || fieldType === "int" || fieldType === "System.Int32") {
+                                                                                                                        // Try to read constant value
+                                                                                                                        if (funcs.il2cpp_field_static_get_value) {
+                                                                                                                            try {
+                                                                                                                                let staticGetValueAddr = funcs.il2cpp_field_static_get_value;
+                                                                                                                                if (typeof staticGetValueAddr === 'number') {
+                                                                                                                                    staticGetValueAddr = ptr(staticGetValueAddr);
+                                                                                                                                }
+                                                                                                                                
+                                                                                                                                // il2cpp_field_static_get_value(Il2CppField* field, Il2CppObject** value)
+                                                                                                                                const GetStaticValue = new NativeFunction(
+                                                                                                                                    staticGetValueAddr,
+                                                                                                                                    "void",
+                                                                                                                                    ["pointer", "pointer"], // Il2CppField*, void* (output buffer)
+                                                                                                                                    'win64'
+                                                                                                                                );
+                                                                                                                                
+                                                                                                                                // Allocate buffer for int value
+                                                                                                                                const valueBuffer = Memory.alloc(4); // 4 bytes for int32
+                                                                                                                                GetStaticValue(fieldPtr, valueBuffer);
+                                                                                                                                constantValue = valueBuffer.readInt32();
+                                                                                                                            } catch (e) {
+                                                                                                                                // Could not read constant value
+                                                                                                                            }
+                                                                                                                        }
+                                                                                                                    }
+                                                                                                                }
+                                                                                                            } catch (e) {
+                                                                                                                // Could not get field flags
+                                                                                                            }
+                                                                                                        }
+                                                                                                        
                                                                                                         classInfo.fields.push({
                                                                                                             name: fieldName,
                                                                                                             type: fieldType,
-                                                                                                            address: fieldPtr.toString()
+                                                                                                            address: fieldPtr.toString(),
+                                                                                                            flags: fieldFlags,
+                                                                                                            isConstant: isConstant
                                                                                                         });
+                                                                                                        
+                                                                                                        // Store constant metadata (value will be extracted in post-processing)
+                                                                                                        if (isConstant) {
+                                                                                                            classInfo.constants.push({
+                                                                                                                name: fieldName,
+                                                                                                                value: null, // Will be extracted later to avoid timeout
+                                                                                                                type: fieldType,
+                                                                                                                address: fieldPtr.toString()
+                                                                                                            });
+                                                                                                            // Don't store in fieldNumbers yet - value not available
+                                                                                                        }
                                                                                                     }
                                                                                                 } catch (e) {
                                                                                                     // Skip this field
@@ -1276,11 +1547,18 @@ class DofusNativeDumper:
                                                                                     const methodsPtr = GetMethods(classPtr, methodSizePtr);
                                                                                     if (methodsPtr && !methodsPtr.isNull()) {
                                                                                         const actualMethodCount = methodSizePtr.readUInt();
-                                                                                        for (let k = 0; k < Math.min(actualMethodCount, 100); k++) {
+                                                                                        
+                                                                                        // First pass: collect all methods with their return types
+                                                                                        const methodsList = [];
+                                                                                        // Reduce limit to avoid timeout during script loading
+                                                                                        for (let k = 0; k < Math.min(actualMethodCount, 50); k++) {
                                                                                             try {
                                                                                                 const methodPtr = methodsPtr.add(k * Process.pointerSize).readPointer();
                                                                                                 if (methodPtr && !methodPtr.isNull()) {
                                                                                                     let methodName = "unknown";
+                                                                                                    let returnType = "unknown";
+                                                                                                    
+                                                                                                    // Get method name
                                                                                                     if (funcs.il2cpp_method_get_name) {
                                                                                                         let methodNameAddr = funcs.il2cpp_method_get_name;
                                                                                                         if (typeof methodNameAddr === 'number') {
@@ -1299,14 +1577,117 @@ class DofusNativeDumper:
                                                                                                         }
                                                                                                     }
                                                                                                     
-                                                                                                    classInfo.methods.push({
+                                                                                                    // Get return type (for property detection)
+                                                                                                    if (funcs.il2cpp_method_get_return_type && funcs.il2cpp_type_get_name) {
+                                                                                                        try {
+                                                                                                            let returnTypeAddr = funcs.il2cpp_method_get_return_type;
+                                                                                                            if (typeof returnTypeAddr === 'number') {
+                                                                                                                returnTypeAddr = ptr(returnTypeAddr);
+                                                                                                            }
+                                                                                                            
+                                                                                                            const GetReturnType = new NativeFunction(
+                                                                                                                returnTypeAddr,
+                                                                                                                "pointer", // Il2CppType*
+                                                                                                                [Il2CppMethod],
+                                                                                                                'win64'
+                                                                                                            );
+                                                                                                            const typePtr = GetReturnType(methodPtr);
+                                                                                                            if (typePtr && !typePtr.isNull()) {
+                                                                                                                let typeNameAddr = funcs.il2cpp_type_get_name;
+                                                                                                                if (typeof typeNameAddr === 'number') {
+                                                                                                                    typeNameAddr = ptr(typeNameAddr);
+                                                                                                                }
+                                                                                                                
+                                                                                                                const GetTypeName = new NativeFunction(
+                                                                                                                    typeNameAddr,
+                                                                                                                    "pointer",
+                                                                                                                    ["pointer"], // Il2CppType*
+                                                                                                                    'win64'
+                                                                                                                );
+                                                                                                                const typeNamePtr = GetTypeName(typePtr);
+                                                                                                                if (typeNamePtr && !typeNamePtr.isNull()) {
+                                                                                                                    returnType = typeNamePtr.readUtf8String();
+                                                                                                                }
+                                                                                                            }
+                                                                                                        } catch (e) {
+                                                                                                            // Could not get return type
+                                                                                                        }
+                                                                                                    }
+                                                                                                    
+                                                                                                    methodsList.push({
                                                                                                         name: methodName,
-                                                                                                        address: methodPtr.toString()
+                                                                                                        returnType: returnType,
+                                                                                                        address: methodPtr.toString(),
+                                                                                                        methodPtr: methodPtr
                                                                                                     });
                                                                                                 }
                                                                                             } catch (e) {
                                                                                                 // Skip this method
                                                                                             }
+                                                                                        }
+                                                                                        
+                                                                                        // Second pass: identify properties from get_/set_ methods
+                                                                                        const propertyMap = {};
+                                                                                        for (const method of methodsList) {
+                                                                                            const methodName = method.name;
+                                                                                            
+                                                                                            // Check if it's a getter or setter
+                                                                                            if (methodName.startsWith("get_")) {
+                                                                                                const propName = methodName.substring(4); // Remove "get_"
+                                                                                                if (!propertyMap[propName]) {
+                                                                                                    propertyMap[propName] = {
+                                                                                                        name: propName,
+                                                                                                        getter: methodName,
+                                                                                                        setter: null,
+                                                                                                        type: method.returnType,
+                                                                                                        getterAddress: method.address
+                                                                                                    };
+                                                                                                } else {
+                                                                                                    propertyMap[propName].getter = methodName;
+                                                                                                    propertyMap[propName].type = method.returnType;
+                                                                                                    propertyMap[propName].getterAddress = method.address;
+                                                                                                }
+                                                                                            } else if (methodName.startsWith("set_")) {
+                                                                                                const propName = methodName.substring(4); // Remove "set_"
+                                                                                                if (!propertyMap[propName]) {
+                                                                                                    propertyMap[propName] = {
+                                                                                                        name: propName,
+                                                                                                        getter: null,
+                                                                                                        setter: methodName,
+                                                                                                        type: "unknown",
+                                                                                                        setterAddress: method.address
+                                                                                                    };
+                                                                                                } else {
+                                                                                                    propertyMap[propName].setter = methodName;
+                                                                                                    propertyMap[propName].setterAddress = method.address;
+                                                                                                }
+                                                                                            }
+                                                                                        }
+                                                                                        
+                                                                                        // Add properties to classInfo
+                                                                                        for (const propName in propertyMap) {
+                                                                                            const prop = propertyMap[propName];
+                                                                                            // Only add if it has at least a getter (properties can be read-only)
+                                                                                            if (prop.getter) {
+                                                                                                classInfo.properties.push({
+                                                                                                    name: prop.name,
+                                                                                                    type: prop.type,
+                                                                                                    getter: prop.getter,
+                                                                                                    setter: prop.setter || null,
+                                                                                                    getterAddress: prop.getterAddress,
+                                                                                                    setterAddress: prop.setterAddress || null,
+                                                                                                    fieldNumber: null // Will be filled when extracting constants
+                                                                                                });
+                                                                                            }
+                                                                                        }
+                                                                                        
+                                                                                        // Add all methods to classInfo (including getters/setters)
+                                                                                        for (const method of methodsList) {
+                                                                                            classInfo.methods.push({
+                                                                                                name: method.name,
+                                                                                                address: method.address,
+                                                                                                returnType: method.returnType
+                                                                                            });
                                                                                         }
                                                                                     }
                                                                                 } catch (e) {
@@ -1404,7 +1785,17 @@ class DofusNativeDumper:
             
             dumper_ref = self  # Make self available in closure
             script.on('message', lambda msg, data: on_message(msg, data, dumper_ref))
-            script.load()
+            
+            # Load script with timeout handling
+            self.log("Loading Frida script (this may take a moment for large codebase)...", "info")
+            try:
+                script.load()
+                self.log("Script loaded successfully", "success")
+            except Exception as load_error:
+                if "timeout" in str(load_error).lower():
+                    self.log("Script loading timed out - try reducing extraction limits", "error")
+                    self.log("Current limits: 50 methods/class, 30 fields/class, 500 classes/image", "info")
+                raise
             
             # Wait for dump to complete (max 10 minutes)
             timeout = 600

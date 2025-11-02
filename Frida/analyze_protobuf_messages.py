@@ -55,18 +55,63 @@ def extract_protobuf_messages(dump_path: Path) -> List[Dict[str, Any]]:
             is_obfuscated = cls.get('isObfuscated', False) or is_obfuscated_name(class_name)
             
             if is_protobuf:
-                # Extract fields/properties
+                # Extract properties from get_/set_ methods (new approach)
                 properties = []
-                for field in cls.get('fields', []):
-                    field_name = field.get('name', 'field_unknown')
-                    field_type = field.get('type', 'unknown')
+                properties_list = cls.get('properties', [])
+                field_numbers = cls.get('fieldNumbers', {})
+                constants = cls.get('constants', [])
+                
+                # Sort constants by value (field numbers are usually in ascending order)
+                constants_sorted = sorted(constants, key=lambda c: c.get('value', 0))
+                
+                # Map field numbers to properties
+                # Strategy: Since names are obfuscated, we use the order
+                # Field numbers are usually in the same order as properties
+                for idx, prop in enumerate(properties_list):
+                    prop_name = prop.get('name', 'unknown')
+                    prop_type = prop.get('type', 'unknown')
+                    field_number = None
                     
-                    # Skip obfuscated field names
-                    if not is_obfuscated_name(field_name):
-                        properties.append({
-                            'Type': field_type,
-                            'Name': field_name
-                        })
+                    # Try to find matching field number by:
+                    # 1. Direct name match (if constants have similar names)
+                    # 2. Order-based mapping (constants sorted by value)
+                    # 3. Pattern matching (e.g., PropertyNameFieldNumber)
+                    
+                    # Method 1: Try direct name match in constants
+                    for const in constants:
+                        const_name = const.get('name', '')
+                        # Check if constant name might match property name
+                        if const_name and prop_name:
+                            # Sometimes constants are named like: "propertyNameFieldNumber"
+                            # Or: "PropertyNameFieldNumber"
+                            if prop_name.lower() in const_name.lower() or const_name.lower() in prop_name.lower():
+                                field_number = const.get('value')
+                                break
+                    
+                    # Method 2: Use order-based mapping (fallback)
+                    if field_number is None and idx < len(constants_sorted):
+                        # Match by position: first property -> first constant value, etc.
+                        field_number = constants_sorted[idx].get('value')
+                    
+                    properties.append({
+                        'Type': prop_type,
+                        'Name': prop_name,
+                        'FieldNumber': field_number
+                    })
+                
+                # Fallback: if no properties found, use fields (for backward compatibility)
+                if not properties:
+                    for field in cls.get('fields', []):
+                        field_name = field.get('name', 'field_unknown')
+                        field_type = field.get('type', 'unknown')
+                        
+                        # Skip obfuscated field names and private fields
+                        if not is_obfuscated_name(field_name) and not field.get('isConstant', False):
+                            properties.append({
+                                'Type': field_type,
+                                'Name': field_name,
+                                'FieldNumber': None
+                            })
                 
                 message_info = {
                     'TypeName': class_name,
@@ -79,7 +124,9 @@ def extract_protobuf_messages(dump_path: Path) -> List[Dict[str, Any]]:
                     'IsObfuscated': is_obfuscated,
                     'Interfaces': cls.get('interfaces', []),
                     'MethodCount': len(cls.get('methods', [])),
-                    'FieldCount': len(cls.get('fields', []))
+                    'PropertyCount': len(properties_list),
+                    'FieldCount': len(cls.get('fields', [])),
+                    'ConstantCount': len(constants)
                 }
                 
                 protobuf_messages.append(message_info)
@@ -172,7 +219,9 @@ def main():
             if msg['Properties']:
                 f.write("  Properties:\n")
                 for prop in msg['Properties'][:5]:
-                    f.write(f"    - {prop['Type']} {prop['Name']}\n")
+                    field_num = prop.get('FieldNumber')
+                    field_num_str = f" (Field #{field_num})" if field_num is not None else ""
+                    f.write(f"    - {prop['Type']} {prop['Name']}{field_num_str}\n")
             f.write("\n")
     
     print(f"[+] Saved analysis summary to: {summary_file}")
