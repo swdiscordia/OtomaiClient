@@ -1,0 +1,59 @@
+bin/
+obj/
+*.user
+*.suo
+*.cache
+.vs/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Build results
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+
+# Visual Studio cache/options
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# User-specific files
+*.rsuser
+
+# Protocol analysis output (generated files)
+ProtocolAnalysis/
+
+# NuGet packages
+packages/
+*.nupkg
+*.snupkg
+
+# Test results
+TestResults/
+[Tt]est[Rr]esult*.trx
+*.coverage
+*.coveragexml
+
+# Rider
+.idea/
+*.sln.iml
+
+# Large dump files (too big for GitHub)
+dump.cs
+il2cpp.h
+script.json
+stringliteral.json
+
+# DLL files (large binary files)
+DummyDll/*.dll
+DummyDll/__Generated/
+
