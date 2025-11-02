@@ -91,19 +91,28 @@ namespace ProtocolExtractor
                 foreach (Match match in matches)
                 {
                     var name = match.Groups[1].Value;
-                    var value = int.Parse(match.Groups[2].Value);
-
-                    // Filter out unlikely message IDs (too large, common constants)
-                    if (value > 0 && value < 65535 && !IsCommonConstant(name))
+                    
+                    // Try to parse as long first, then check if it fits in int
+                    if (long.TryParse(match.Groups[2].Value, out var longValue))
                     {
-                        findings.Add(new MessageIdFinding
+                        // Filter out values that are too large for message IDs (typically 0-65535)
+                        if (longValue > 0 && longValue <= 65535)
                         {
-                            Type = FindingType.Constant,
-                            LineNumber = i + 1,
-                            Value = value,
-                            Context = name,
-                            Code = lines[i].Trim()
-                        });
+                            int value = (int)longValue;
+                            
+                            // Filter out unlikely message IDs (common constants)
+                            if (!IsCommonConstant(name))
+                            {
+                                findings.Add(new MessageIdFinding
+                                {
+                                    Type = FindingType.Constant,
+                                    LineNumber = i + 1,
+                                    Value = value,
+                                    Context = name,
+                                    Code = lines[i].Trim()
+                                });
+                            }
+                        }
                     }
                 }
             }
@@ -141,15 +150,20 @@ namespace ProtocolExtractor
                                 var valueMatch = enumValuePattern.Match(lines[j]);
                                 if (valueMatch.Success)
                                 {
-                                    var value = int.Parse(valueMatch.Groups[2].Value);
-                                    findings.Add(new MessageIdFinding
+                                    // Try to parse as long first, then check if it fits in int
+                                    if (long.TryParse(valueMatch.Groups[2].Value, out var longValue) && 
+                                        longValue >= 0 && longValue <= int.MaxValue)
                                     {
-                                        Type = FindingType.EnumValue,
-                                        LineNumber = j + 1,
-                                        Value = value,
-                                        Context = $"{currentEnum}.{valueMatch.Groups[1].Value}",
-                                        Code = lines[j].Trim()
-                                    });
+                                        int value = (int)longValue;
+                                        findings.Add(new MessageIdFinding
+                                        {
+                                            Type = FindingType.EnumValue,
+                                            LineNumber = j + 1,
+                                            Value = value,
+                                            Context = $"{currentEnum}.{valueMatch.Groups[1].Value}",
+                                            Code = lines[j].Trim()
+                                        });
+                                    }
                                 }
                             }
                         }
@@ -255,6 +269,7 @@ namespace ProtocolExtractor
         public int? Value { get; set; }
         public string? Context { get; set; }
         public string Code { get; set; } = string.Empty;
+        public string? Source { get; set; }
     }
 
     public enum FindingType
@@ -262,7 +277,8 @@ namespace ProtocolExtractor
         ProtocolIdField,
         Constant,
         EnumValue,
-        Mapping
+        Mapping,
+        SwitchCase
     }
 }
 

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -12,11 +13,11 @@ namespace ProtocolExtractor
     /// </summary>
     public class ILSpyAnalyzer
     {
-        private readonly string _ilspyCmdPath;
+        private readonly string? _ilspyCmdPath;
         private readonly string _dllDirectory;
         private readonly string _outputPath;
 
-        public ILSpyAnalyzer(string ilspyCmdPath, string dllDirectory, string outputPath)
+        public ILSpyAnalyzer(string? ilspyCmdPath, string dllDirectory, string outputPath)
         {
             _ilspyCmdPath = ilspyCmdPath ?? FindILSpyCmd();
             _dllDirectory = dllDirectory;
@@ -30,13 +31,32 @@ namespace ProtocolExtractor
         private string? FindILSpyCmd()
         {
             // Common ILSpy installation paths
-            var paths = new[]
+            var paths = new List<string>
             {
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "ILSpy", "ilspycmd.exe"),
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "ILSpy", "ilspycmd.exe"),
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "ILSpy", "ilspycmd.exe"),
-                "ilspycmd.exe" // In PATH
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".dotnet", "tools", "ilspycmd.exe"),
             };
+
+            // Try to find in PATH
+            try
+            {
+                var pathEnv = Environment.GetEnvironmentVariable("PATH") ?? "";
+                var pathDirs = pathEnv.Split(Path.PathSeparator);
+                foreach (var dir in pathDirs)
+                {
+                    var fullPath = Path.Combine(dir, "ilspycmd.exe");
+                    if (File.Exists(fullPath))
+                    {
+                        paths.Add(fullPath);
+                    }
+                }
+            }
+            catch
+            {
+                // Ignore errors when checking PATH
+            }
 
             return paths.FirstOrDefault(File.Exists);
         }
@@ -148,15 +168,67 @@ namespace ProtocolExtractor
 
                 using var process = Process.Start(processInfo);
                 if (process == null)
+                {
+                    Console.WriteLine($"Failed to start ILSpy process for {Path.GetFileName(dllPath)}");
                     return string.Empty;
+                }
 
-                process.WaitForExit(30000); // 30 second timeout
+                // Read output/error asynchronously
+                var outputBuilder = new System.Text.StringBuilder();
+                var errorBuilder = new System.Text.StringBuilder();
+                
+                process.OutputDataReceived += (sender, e) => {
+                    if (!string.IsNullOrEmpty(e.Data))
+                        outputBuilder.AppendLine(e.Data);
+                };
+                process.ErrorDataReceived += (sender, e) => {
+                    if (!string.IsNullOrEmpty(e.Data))
+                        errorBuilder.AppendLine(e.Data);
+                };
+                
+                process.BeginOutputReadLine();
+                process.BeginErrorReadLine();
+                
+                if (!process.WaitForExit(60000)) // 60 second timeout
+                {
+                    process.Kill();
+                    Console.WriteLine($"ILSpy timeout for {Path.GetFileName(dllPath)}");
+                    if (File.Exists(tempOutput))
+                        File.Delete(tempOutput);
+                    return string.Empty;
+                }
+                
+                var error = errorBuilder.ToString();
+                var output = outputBuilder.ToString();
+                
+                if (process.ExitCode != 0)
+                {
+                    Console.WriteLine($"ILSpy exited with code {process.ExitCode} for {Path.GetFileName(dllPath)}");
+                    if (!string.IsNullOrEmpty(error))
+                    {
+                        var errorPreview = error.Length > 500 ? error.Substring(0, 500) + "..." : error;
+                        Console.WriteLine($"ILSpy error: {errorPreview}");
+                    }
+                    if (!string.IsNullOrEmpty(output))
+                    {
+                        var outputPreview = output.Length > 200 ? output.Substring(0, 200) + "..." : output;
+                        Console.WriteLine($"ILSpy output: {outputPreview}");
+                    }
+                    if (File.Exists(tempOutput))
+                        File.Delete(tempOutput);
+                    return string.Empty;
+                }
 
                 if (File.Exists(tempOutput))
                 {
                     var code = File.ReadAllText(tempOutput);
                     File.Delete(tempOutput);
                     return code;
+                }
+                
+                if (!string.IsNullOrEmpty(error))
+                {
+                    Console.WriteLine($"ILSpy warning for {Path.GetFileName(dllPath)}: {error.Substring(0, Math.Min(200, error.Length))}");
                 }
 
                 return string.Empty;
@@ -206,11 +278,13 @@ namespace ProtocolExtractor
                 foreach (Match match in matches)
                 {
                     var name = match.Groups[1].Value;
-                    if (int.TryParse(match.Groups[2].Value, out var value))
+                    // Try to parse as long first, then check if it fits in int
+                    if (long.TryParse(match.Groups[2].Value, out var longValue))
                     {
                         // Filter potential message IDs (typically 0-65535)
-                        if (value >= 0 && value < 65536 && IsLikelyMessageId(name))
+                        if (longValue >= 0 && longValue < 65536 && longValue <= int.MaxValue && IsLikelyMessageId(name))
                         {
+                            int value = (int)longValue;
                             findings.Add(new MessageIdFinding
                             {
                                 Type = FindingType.Constant,
@@ -256,8 +330,11 @@ namespace ProtocolExtractor
                     var valueMatch = valuePattern.Match(lines[i]);
                     if (valueMatch.Success)
                     {
-                        if (int.TryParse(valueMatch.Groups[2].Value, out var value))
+                        // Try to parse as long first, then check if it fits in int
+                        if (long.TryParse(valueMatch.Groups[2].Value, out var longValue) && 
+                            longValue >= 0 && longValue <= int.MaxValue)
                         {
+                            int value = (int)longValue;
                             findings.Add(new MessageIdFinding
                             {
                                 Type = FindingType.EnumValue,
@@ -332,8 +409,11 @@ namespace ProtocolExtractor
                     var caseMatch = casePattern.Match(lines[i]);
                     if (caseMatch.Success)
                     {
-                        if (int.TryParse(caseMatch.Groups[1].Value, out var value))
+                        // Try to parse as long first, then check if it fits in int
+                        if (long.TryParse(caseMatch.Groups[1].Value, out var longValue) && 
+                            longValue >= 0 && longValue <= int.MaxValue)
                         {
+                            int value = (int)longValue;
                             findings.Add(new MessageIdFinding
                             {
                                 Type = FindingType.SwitchCase,
@@ -438,19 +518,7 @@ namespace ProtocolExtractor
         }
     }
 
-    // Extended finding class
-    public partial class MessageIdFinding
-    {
-        public string? Source { get; set; }
-    }
-
-    public enum FindingType
-    {
-        ProtocolIdField,
-        Constant,
-        EnumValue,
-        Mapping,
-        SwitchCase
-    }
+    // Extended finding class - extends the one from MessageIdAnalyzer
+    // Note: Source property should be added to MessageIdAnalyzer.MessageIdFinding instead
 }
 

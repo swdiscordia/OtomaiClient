@@ -76,9 +76,9 @@ namespace ProtocolExtractor
                 m.Namespace,
                 m.FullName,
                 m.Properties,
-                m.IsCommand = m.TypeName.EndsWith("Cmd"),
-                m.IsEvent = m.TypeName.EndsWith("Evt"),
-                m.IsData = !m.TypeName.EndsWith("Cmd") && !m.TypeName.EndsWith("Evt")
+                IsCommand = m.TypeName.EndsWith("Cmd"),
+                IsEvent = m.TypeName.EndsWith("Evt"),
+                IsData = !m.TypeName.EndsWith("Cmd") && !m.TypeName.EndsWith("Evt")
             }).ToList();
 
             // Save message registry
@@ -98,7 +98,7 @@ namespace ProtocolExtractor
 
             // Analyze for message IDs
             Console.WriteLine("Analyzing message IDs...");
-            var analyzer = new MessageIdAnalyzer(dumpPath, outputPath);
+            var analyzer = new MessageIdAnalyzer(_dumpPath, _outputPath);
             analyzer.Analyze();
         }
 

@@ -1,0 +1,511 @@
+{
+  "version": "unknown",
+  "domain": "0x1e90f5f2fc0",
+  "gameAssembly": {
+    "name": "GameAssembly.dll",
+    "base": "0x7ffdd7680000",
+    "size": 111427584
+  },
+  "assemblies": [
+    {
+      "name": "Core.dll",
+      "image": "Core.dll",
+      "classes": []
+    },
+    {
+      "name": "Ankama.Dofus.Protocol.Game.dll",
+      "image": "Ankama.Dofus.Protocol.Game.dll",
+      "classes": []
+    },
+    {
+      "name": "BouncyCastle.Crypto.dll",
+      "image": "BouncyCastle.Crypto.dll",
+      "classes": []
+    },
+    {
+      "name": "mscorlib.dll",
+      "image": "mscorlib.dll",
+      "classes": []
+    },
+    {
+      "name": "Com.Ankama.HaapiAnkama.dll",
+      "image": "Com.Ankama.HaapiAnkama.dll",
+      "classes": []
+    },
+    {
+      "name": "mcs.dll",
+      "image": "mcs.dll",
+      "classes": []
+    },
+    {
+      "name": "UnityEngine.UIElementsModule.dll",
+      "image": "UnityEngine.UIElementsModule.dll",
+      "classes": []
+    },
+    {
+      "name": "System.Xml.dll",
+      "image": "System.Xml.dll",
+      "classes": []
+    },
+    {
+      "name": "Unity.InputSystem.dll",
+      "image": "Unity.InputSystem.dll",
+      "classes": []
+    },
+    {
+      "name": "System.dll",
+      "image": "System.dll",
+      "classes": []
+    },
+    {
+      "name": "UnityEngine.CoreModule.dll",
+      "image": "UnityEngine.CoreModule.dll",
+      "classes": []
+    },
+    {
+      "name": "Unity.RenderPipelines.Core.Runtime.dll",
+      "image": "Unity.RenderPipelines.Core.Runtime.dll",
+      "classes": []
+    },
+    {
+      "name": "Unity.RenderPipelines.Universal.Runtime.dll",
+      "image": "Unity.RenderPipelines.Universal.Runtime.dll",
+      "classes": []
+    },
+    {
+      "name": "Unity.Mathematics.dll",
+      "image": "Unity.Mathematics.dll",
+      "classes": []
+    },
+    {
+      "name": "Sentry.dll",
+      "image": "Sentry.dll",
+      "classes": []
+    },
+    {
+      "name": "Newtonsoft.Json.dll",
+      "image": "Newtonsoft.Json.dll",
+      "classes": []
+    },
+    {
+      "name": "System.Data.dll",
+      "image": "System.Data.dll",
+      "classes": []
+    },
+    {
+      "name": "Core.Localization.dll",
+      "image": "Core.Localization.dll",
+      "classes": []
+    },
+    {
+      "name": "UniTask.dll",
+      "image": "UniTask.dll",
+      "classes": []
+    },
+    {
+      "name": "Sentry.System.Text.Json.dll",
+      "image": "Sentry.System.Text.Json.dll",
+      "classes": []
+    },
+    {
+      "name": "Com.Ankama.Shopi.dll",
+      "image": "Com.Ankama.Shopi.dll",
+      "classes": []
+    },
+    {
+      "name": "Google.Protobuf.dll",
+      "image": "Google.Protobuf.dll",
+      "classes": []
+    },
+    {
+      "name": "Unity.Collections.dll",
+      "image": "Unity.Collections.dll",
+      "classes": []
+    },
+    {
+      "name": "Sentry.System.Reflection.Metadata.dll",
+      "image": "Sentry.System.Reflection.Metadata.dll",
+      "classes": []
+    },
+    {
+      "name": "System.Core.dll",
+      "image": "System.Core.dll",
+      "classes": []
+    },
+    {
+      "name": "Unity.TextMeshPro.dll",
+      "image": "Unity.TextMeshPro.dll",
+      "classes": []
+    },
+    {
+      "name": "Ankama.Dofus.Core.DataCenter.dll",
+      "image": "Ankama.Dofus.Core.DataCenter.dll",
+      "classes": []
+    },
+    {
+      "name": "Ankama.AudioManagement.dll",
+      "image": "Ankama.AudioManagement.dll",
+      "classes": []
+    },
+    {
+      "name": "ShapesRuntime.dll",
+      "image": "ShapesRuntime.dll",
+      "classes": []
+    },
+    {
+      "name": "Unity.Burst.dll",
+      "image": "Unity.Burst.dll",
+      "classes": []
+    },
+    {
+      "name": "Polly.dll",
+      "image": "Polly.dll",
+      "classes": []
+    },
+    {
+      "name": "UnityEngine.TextCoreTextEngineModule.dll",
+      "image": "UnityEngine.TextCoreTextEngineModule.dll",
+      "classes": []
+    },
+    {
+      "name": "UnityEngine.UI.dll",
+      "image": "UnityEngine.UI.dll",
+      "classes": []
+    },
+    {
+      "name": "Unity.RenderPipelines.GPUDriven.Runtime.dll",
+      "image": "Unity.RenderPipelines.GPUDriven.Runtime.dll",
+      "classes": []
+    },
+    {
+      "name": "RestSharp.dll",
+      "image": "RestSharp.dll",
+      "classes": []
+    },
+    {
+      "name": "AleCore.dll",
+      "image": "AleCore.dll",
+      "classes": []
+    },
+    {
+      "name": "Sentry.System.Collections.Immutable.dll",
+      "image": "Sentry.System.Collections.Immutable.dll",
+      "classes": []
+    },
+    {
+      "name": "Ankama.Animator2D.dll",
+      "image": "Ankama.Animator2D.dll",
+      "classes": []
+    },
+    {
+      "name": "QFSW.QC.dll",
+      "image": "QFSW.QC.dll",
+      "classes": []
+    },
+    {
+      "name": "DotNetty.Buffers.dll",
+      "image": "DotNetty.Buffers.dll",
+      "classes": []
+    },
+    {
+      "name": "Com.Ankama.HaapiDofus.dll",
+      "image": "Com.Ankama.HaapiDofus.dll",
+      "classes": []
+    },
+    {
+      "name": "DotNetty.Transport.dll",
+      "image": "DotNetty.Transport.dll",
+      "classes": []
+    },
+    {
+      "name": "DOTween.dll",
+      "image": "DOTween.dll",
+      "classes": []
+    },
+    {
+      "name": "ZaapClient.dll",
+      "image": "ZaapClient.dll",
+      "classes": []
+    },
+    {
+      "name": "XLuaAssembly.dll",
+      "image": "XLuaAssembly.dll",
+      "classes": []
+    },
+    {
+      "name": "DotNetty.Common.dll",
+      "image": "DotNetty.Common.dll",
+      "classes": []
+    },
+    {
+      "name": "Sentry.System.Numerics.Vectors.dll",
+      "image": "Sentry.System.Numerics.Vectors.dll",
+      "classes": []
+    },
+    {
+      "name": "Unity.ResourceManager.dll",
+      "image": "Unity.ResourceManager.dll",
+      "classes": []
+    },
+    {
+      "name": "DotNetty.Codecs.dll",
+      "image": "DotNetty.Codecs.dll",
+      "classes": []
+    },
+    {
+      "name": "Sentry.System.Memory.dll",
+      "image": "Sentry.System.Memory.dll",
+      "classes": []
+    },
+    {
+      "name": "Mono.Security.dll",
+      "image": "Mono.Security.dll",
+      "classes": []
+    },
+    {
+      "name": "Unity.Timeline.dll",
+      "image": "Unity.Timeline.dll",
+      "classes": []
+    },
+    {
+      "name": "Unity.Addressables.dll",
+      "image": "Unity.Addressables.dll",
+      "classes": []
+    },
+    {
+      "name": "UnityEngine.PropertiesModule.dll",
+      "image": "UnityEngine.PropertiesModule.dll",
+      "classes": []
+    },
+    {
+      "name": "Sentry.Unity.dll",
+      "image": "Sentry.Unity.dll",
+      "classes": []
+    },
+    {
+      "name": "UnityEngine.IMGUIModule.dll",
+      "image": "UnityEngine.IMGUIModule.dll",
+      "classes": []
+    },
+    {
+      "name": "UnityEngine.dll",
+      "image": "UnityEngine.dll",
+      "classes": []
+    },
+    {
+      "name": "Ankama.Utilities.dll",
+      "image": "Ankama.Utilities.dll",
+      "classes": []
+    },
+    {
+      "name": "Ankama.Dofus.Protocol.Connection.dll",
+      "image": "Ankama.Dofus.Protocol.Connection.dll",
+      "classes": []
+    },
+    {
+      "name": "System.Net.Http.dll",
+      "image": "System.Net.Http.dll",
+      "classes": []
+    },
+    {
+      "name": "UnityEngine.ParticleSystemModule.dll",
+      "image": "UnityEngine.ParticleSystemModule.dll",
+      "classes": []
+    },
+    {
+      "name": "UnityEngine.AnimationModule.dll",
+      "image": "UnityEngine.AnimationModule.dll",
+      "classes": []
+    },
+    {
+      "name": "Ankama.Dofus.Core.World.dll",
+      "image": "Ankama.Dofus.Core.World.dll",
+      "classes": []
+    },
+    {
+      "name": "Sentry.System.Text.Encodings.Web.dll",
+      "image": "Sentry.System.Text.Encodings.Web.dll",
+      "classes": []
+    },
+    {
+      "name": "K4os.Compression.LZ4.dll",
+      "image": "K4os.Compression.LZ4.dll",
+      "classes": []
+    },
+    {
+      "name": "UnityEngine.AndroidJNIModule.dll",
+      "image": "UnityEngine.AndroidJNIModule.dll",
+      "classes": []
+    },
+    {
+      "name": "QFSW.QC.Extras.dll",
+      "image": "QFSW.QC.Extras.dll",
+      "classes": []
+    },
+    {
+      "name": "Ankama.SpinConnection.dll",
+      "image": "Ankama.SpinConnection.dll",
+      "classes": []
+    },
+    {
+      "name": "DotNetty.Handlers.dll",
+      "image": "DotNetty.Handlers.dll",
+      "classes": []
+    },
+    {
+      "name": "System.Drawing.dll",
+      "image": "System.Drawing.dll",
+      "classes": []
+    },
+    {
+      "name": "System.Numerics.dll",
+      "image": "System.Numerics.dll",
+      "classes": []
+    },
+    {
+      "name": "DOTween.Modules.dll",
+      "image": "DOTween.Modules.dll",
+      "classes": []
+    },
+    {
+      "name": "Ankama.ScreenManager.dll",
+      "image": "Ankama.ScreenManager.dll",
+      "classes": []
+    },
+    {
+      "name": "System.Xml.Linq.dll",
+      "image": "System.Xml.Linq.dll",
+      "classes": []
+    },
+    {
+      "name": "UnityEngine.TextCoreFontEngineModule.dll",
+      "image": "UnityEngine.TextCoreFontEngineModule.dll",
+      "classes": []
+    },
+    {
+      "name": "UnityEngine.InputForUIModule.dll",
+      "image": "UnityEngine.InputForUIModule.dll",
+      "classes": []
+    },
+    {
+      "name": "UnityEngine.HierarchyCoreModule.dll",
+      "image": "UnityEngine.HierarchyCoreModule.dll",
+      "classes": []
+    },
+    {
+      "name": "UnityEngine.UIModule.dll",
+      "image": "UnityEngine.UIModule.dll",
+      "classes": []
+    },
+    {
+      "name": "UnityEngine.UnityWebRequestModule.dll",
+      "image": "UnityEngine.UnityWebRequestModule.dll",
+      "classes": []
+    },
+    {
+      "name": "Ankama.LauncherConnection.dll",
+      "image": "Ankama.LauncherConnection.dll",
+      "classes": []
+    },
+    {
+      "name": "UnityEngine.XRModule.dll",
+      "image": "UnityEngine.XRModule.dll",
+      "classes": []
+    },
+    {
+      "name": "UnityEngine.PhysicsModule.dll",
+      "image": "UnityEngine.PhysicsModule.dll",
+      "classes": []
+    },
+    {
+      "name": "UnityEngine.TextRenderingModule.dll",
+      "image": "UnityEngine.TextRenderingModule.dll",
+      "classes": []
+    },
+    {
+      "name": "Ankama.Zendesk.dll",
+      "image": "Ankama.Zendesk.dll",
+      "classes": []
+    },
+    {
+      "name": "UnityEngine.Physics2DModule.dll",
+      "image": "UnityEngine.Physics2DModule.dll",
+      "classes": []
+    },
+    {
+      "name": "UnityEngine.AccessibilityModule.dll",
+      "image": "UnityEngine.AccessibilityModule.dll",
+      "classes": []
+    },
+    {
+      "name": "UnityEngine.AudioModule.dll",
+      "image": "UnityEngine.AudioModule.dll",
+      "classes": []
+    },
+    {
+      "name": "Ankama.AddressableUtility.Runtime.dll",
+      "image": "Ankama.AddressableUtility.Runtime.dll",
+      "classes": []
+    },
+    {
+      "name": "UnityEngine.InputLegacyModule.dll",
+      "image": "UnityEngine.InputLegacyModule.dll",
+      "classes": []
+    },
+    {
+      "name": "UnityEngine.TerrainModule.dll",
+      "image": "UnityEngine.TerrainModule.dll",
+      "classes": []
+    },
+    {
+      "name": "UnityEngine.TilemapModule.dll",
+      "image": "UnityEngine.TilemapModule.dll",
+      "classes": []
+    },
+    {
+      "name": "UnityEngine.DirectorModule.dll",
+      "image": "UnityEngine.DirectorModule.dll",
+      "classes": []
+    },
+    {
+      "name": "UnityEngine.UnityAnalyticsCommonModule.dll",
+      "image": "UnityEngine.UnityAnalyticsCommonModule.dll",
+      "classes": []
+    },
+    {
+      "name": "UnityEngine.VFXModule.dll",
+      "image": "UnityEngine.VFXModule.dll",
+      "classes": []
+    },
+    {
+      "name": "QFSW.QC.Suggestors.dll",
+      "image": "QFSW.QC.Suggestors.dll",
+      "classes": []
+    },
+    {
+      "name": "Sentry.Unity.Native.dll",
+      "image": "Sentry.Unity.Native.dll",
+      "classes": []
+    },
+    {
+      "name": "UnityEngine.VideoModule.dll",
+      "image": "UnityEngine.VideoModule.dll",
+      "classes": []
+    },
+    {
+      "name": "UnityEngine.SharedInternalsModule.dll",
+      "image": "UnityEngine.SharedInternalsModule.dll",
+      "classes": []
+    },
+    {
+      "name": "Logger.dll",
+      "image": "Logger.dll",
+      "classes": []
+    },
+    {
+      "name": "QFSW.QC.Parsers.dll",
+      "image": "QFSW.QC.Parsers.dll",
+      "classes": []
+    }
+  ]
+}
